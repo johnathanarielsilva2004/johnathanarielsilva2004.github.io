@@ -1,0 +1,2160 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Gestor de Copões • Caixa & Lucro</title>
+  
+  <!-- Meta Tags PWA para instalar como Aplicativo no Android e iPhone -->
+  <meta name="theme-color" content="#090d16" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Copões Caixa" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <link id="dynamic-manifest" rel="manifest" />
+  <link id="dynamic-apple-icon" rel="apple-touch-icon" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            slate: {
+              850: '#151e2e',
+              950: '#090d16',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #090d16;
+      color: #f8fafc;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    /* Animações suaves */
+    @keyframes slideUp {
+      from { transform: translateY(100%); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: scale(0.96); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    .animate-slide-up {
+      animation: slideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.2s ease-out forwards;
+    }
+
+    /* Scrollbar discreta */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-950 text-slate-100 pb-24">
+
+  <!-- TOAST DE NOTIFICAÇÃO -->
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col gap-2 w-11/12 max-w-sm"></div>
+
+  <!-- CABEÇALHO FIXO -->
+  <header class="sticky top-0 z-30 bg-slate-950/90 backdrop-blur-md border-b border-slate-800/80 px-4 py-3">
+    <div class="max-w-3xl mx-auto flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center shadow-lg shadow-emerald-500/20">
+          <i data-lucide="cup-soda" class="w-6 h-6 text-white"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-1.5">
+            <h1 class="font-extrabold text-base sm:text-lg tracking-tight text-white leading-tight">Controle de Copões</h1>
+            <button onclick="openStoreLoginModal()" id="header-store-badge" class="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-bold text-emerald-400 uppercase tracking-wider" title="Trocar Loja ou Operador">
+              <i data-lucide="store" class="w-3 h-3"></i>
+              <span id="header-store-name">LOJA</span>
+            </button>
+          </div>
+          <div class="flex items-center gap-2 mt-0.5">
+            <p id="header-date" class="text-xs text-slate-400 font-medium"></p>
+            <span id="sync-status-pill" onclick="openStoreLoginModal()" class="cursor-pointer inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.2 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">
+              <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
+              <span id="sync-status-text">Conectando...</span>
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5">
+        <!-- Botão Conta / Operador -->
+        <button 
+          onclick="openStoreLoginModal()"
+          class="flex items-center gap-1.5 px-2.5 py-2 rounded-xl border text-xs font-semibold transition-all active:scale-95 bg-slate-900 border-slate-700 text-slate-300 hover:bg-slate-800"
+          title="Configurar Código da Loja e Operador"
+        >
+          <i data-lucide="users" class="w-4 h-4 text-emerald-400"></i>
+          <span id="header-operator-name" class="max-w-[64px] truncate">Conta</span>
+        </button>
+
+        <!-- Botão Privacidade / Ver Lucro -->
+        <button 
+          id="btn-toggle-profit"
+          onclick="toggleProfitVisibility()"
+          class="flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs sm:text-sm font-semibold transition-all active:scale-95 bg-slate-900 border-slate-700 text-slate-200 hover:bg-slate-800"
+          title="Mostrar ou ocultar valores de lucro"
+        >
+          <i id="icon-profit-eye" data-lucide="eye-off" class="w-4 h-4 text-slate-400"></i>
+          <span id="text-profit-btn">Ver Lucro</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- BARRA DE RESUMO RÁPIDO NO TOPO -->
+    <div class="max-w-3xl mx-auto mt-3 grid grid-cols-3 gap-2">
+      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2.5 flex flex-col justify-between">
+        <span class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Copões Hoje</span>
+        <div class="flex items-baseline gap-1.5 mt-0.5">
+          <span id="stat-total-cups" class="text-xl sm:text-2xl font-extrabold text-white">0</span>
+          <span class="text-xs text-slate-500">un.</span>
+        </div>
+      </div>
+
+      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2.5 flex flex-col justify-between">
+        <span class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">500ml / 770ml</span>
+        <div class="flex items-center gap-2 mt-1 text-xs sm:text-sm font-bold">
+          <span class="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-400 border border-sky-500/20"><span id="stat-500">0</span> <span class="text-[10px] font-normal">500</span></span>
+          <span class="px-1.5 py-0.5 rounded bg-purple-500/15 text-purple-400 border border-purple-500/20"><span id="stat-770">0</span> <span class="text-[10px] font-normal">770</span></span>
+        </div>
+      </div>
+
+      <div onclick="toggleProfitVisibility()" class="cursor-pointer bg-slate-900/90 border border-slate-800 rounded-xl p-2.5 flex flex-col justify-between hover:border-emerald-500/40 transition-colors">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] uppercase tracking-wider text-emerald-400 font-semibold">Lucro Dia</span>
+          <i data-lucide="trending-up" class="w-3.5 h-3.5 text-emerald-500"></i>
+        </div>
+        <div class="mt-0.5">
+          <span id="stat-total-profit" class="text-lg sm:text-xl font-extrabold text-emerald-400 tracking-tight">R$ •••••</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- CONTEÚDO PRINCIPAL (ABAS) -->
+  <main class="flex-1 max-w-3xl w-full mx-auto px-4 pt-4">
+    
+    <!-- ABA 1: VENDER / REGISTRAR COPÃO -->
+    <section id="tab-vender" class="space-y-4 animate-fade-in">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-bold uppercase tracking-wider text-slate-400">Toque na bebida para lançar</h2>
+        <span id="badge-privacy-status" class="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700">
+          Modo Balcão (Lucro Oculto)
+        </span>
+      </div>
+
+      <!-- Grade de Bebidas -->
+      <div id="drinks-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+        <!-- Renderizado via JS -->
+      </div>
+
+      <!-- Últimos 3 lançamentos rápidos (atalho visual) -->
+      <div id="recent-mini-box" class="mt-6 bg-slate-900/60 border border-slate-800/80 rounded-2xl p-3.5 hidden">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-semibold text-slate-400 flex items-center gap-1.5">
+            <i data-lucide="clock" class="w-3.5 h-3.5 text-emerald-400"></i>
+            Último copão lançado
+          </span>
+          <button onclick="switchTab('historico')" class="text-xs text-emerald-400 font-semibold hover:underline">Ver tudo</button>
+        </div>
+        <div id="recent-mini-content" class="flex items-center justify-between bg-slate-950/70 rounded-xl p-2.5 border border-slate-800/80">
+          <!-- Preenchido via JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 2: RESUMO & LUCRO DO DIA -->
+    <section id="tab-resumo" class="hidden space-y-4 animate-fade-in">
+      <!-- Card Principal de Lucro -->
+      <div class="bg-gradient-to-br from-slate-900 via-slate-900 to-emerald-950/40 border border-emerald-500/30 rounded-2xl p-5 shadow-xl">
+        <div class="flex items-center justify-between">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wider text-emerald-400">Lucro Líquido Acumulado Hoje</p>
+            <h3 id="resumo-profit-big" class="text-3xl sm:text-4xl font-extrabold text-white mt-1">R$ 0,00</h3>
+          </div>
+          <button onclick="toggleProfitVisibility()" class="p-3 rounded-xl bg-slate-800/80 hover:bg-slate-800 text-slate-300 border border-slate-700">
+            <i id="resumo-eye-icon" data-lucide="eye" class="w-5 h-5"></i>
+          </button>
+        </div>
+        
+        <div class="grid grid-cols-3 gap-2 mt-5 pt-4 border-t border-slate-800/80 text-center">
+          <div>
+            <span class="block text-xs text-slate-400">Total Copões</span>
+            <span id="resumo-qtd-total" class="text-lg font-bold text-white">0</span>
+          </div>
+          <div>
+            <span class="block text-xs text-sky-400">Copos 500ml</span>
+            <span id="resumo-qtd-500" class="text-lg font-bold text-sky-300">0</span>
+          </div>
+          <div>
+            <span class="block text-xs text-purple-400">Copos 770ml</span>
+            <span id="resumo-qtd-770" class="text-lg font-bold text-purple-300">0</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Detalhamento por Bebida Vendida -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="font-bold text-sm text-white flex items-center gap-2">
+            <i data-lucide="bar-chart-3" class="w-4 h-4 text-emerald-400"></i>
+            Saída por Bebida & Tamanho
+          </h3>
+          <span class="text-xs text-slate-400">Ranking de hoje</span>
+        </div>
+        <div id="breakdown-list" class="space-y-2.5">
+          <!-- Renderizado via JS -->
+        </div>
+      </div>
+
+      <!-- Ações de Fechamento do Dia -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+        <button onclick="copyDailyReport()" class="flex items-center justify-center gap-2 py-3.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-bold text-sm transition-all active:scale-98">
+          <i data-lucide="share-2" class="w-4 h-4 text-emerald-400"></i>
+          Copiar Resumo p/ WhatsApp
+        </button>
+
+        <button onclick="openCloseDayModal()" class="flex items-center justify-center gap-2 py-3.5 px-4 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-slate-950 font-black text-sm shadow-lg shadow-emerald-500/20 transition-all active:scale-98">
+          <i data-lucide="archive" class="w-4 h-4 stroke-[2.5]"></i>
+          Encerrar Caixa & Salvar Dia
+        </button>
+      </div>
+    </section>
+
+    <!-- ABA 3: HISTÓRICO DETALHADO DE HOJE -->
+    <section id="tab-historico" class="hidden space-y-4 animate-fade-in">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-bold text-white">Vendas do Caixa Atual</h2>
+          <p class="text-xs text-slate-400">Sincronizado entre você e seu pai</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <span id="history-count-badge" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300">0 registros</span>
+          <button onclick="openCloseDayModal()" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/25">
+            Fechar Dia
+          </button>
+        </div>
+      </div>
+
+      <div id="history-list" class="space-y-2.5">
+        <!-- Renderizado via JS -->
+      </div>
+    </section>
+
+    <!-- ABA 4: ARQUIVO (DIAS PASSADOS, SEMANA E MÊS) -->
+    <section id="tab-arquivo" class="hidden space-y-4 animate-fade-in">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <h2 class="text-base font-bold text-white flex items-center gap-2">
+            <i data-lucide="calendar-days" class="w-4 h-4 text-emerald-400"></i>
+            Arquivo de Dias Encerrados
+          </h2>
+          <p class="text-xs text-slate-400">Consulte o lucro de ontem, da semana ou do mês</p>
+        </div>
+
+        <!-- Seletor de Mês Específico -->
+        <select id="archive-month-select" onchange="onArchiveMonthChange()" class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs font-bold text-slate-200 focus:outline-none focus:border-emerald-500">
+          <option value="ALL">Todos os Meses</option>
+        </select>
+      </div>
+
+      <!-- Filtros Rápidos de Período -->
+      <div class="grid grid-cols-4 gap-1.5 bg-slate-900 p-1.5 rounded-2xl border border-slate-800">
+        <button type="button" onclick="setArchivePeriod('yesterday')" id="filter-yesterday" class="archive-filter-btn py-2 px-1 rounded-xl text-[11px] sm:text-xs font-bold text-slate-400 hover:text-white transition-all">
+          Ontem
+        </button>
+        <button type="button" onclick="setArchivePeriod('7days')" id="filter-7days" class="archive-filter-btn py-2 px-1 rounded-xl text-[11px] sm:text-xs font-bold text-slate-400 hover:text-white transition-all">
+          7 Dias
+        </button>
+        <button type="button" onclick="setArchivePeriod('month')" id="filter-month" class="archive-filter-btn py-2 px-1 rounded-xl text-[11px] sm:text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 transition-all">
+          Este Mês
+        </button>
+        <button type="button" onclick="setArchivePeriod('all')" id="filter-all" class="archive-filter-btn py-2 px-1 rounded-xl text-[11px] sm:text-xs font-bold text-slate-400 hover:text-white transition-all">
+          Tudo
+        </button>
+      </div>
+
+      <!-- Cards Totalizadores do Período Filtrado -->
+      <div class="grid grid-cols-3 gap-2.5">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3">
+          <span class="text-[10px] uppercase tracking-wider text-slate-400 font-bold block">Copões no Período</span>
+          <span id="archive-stat-cups" class="text-xl sm:text-2xl font-extrabold text-white mt-1 block">0</span>
+          <span id="archive-stat-days" class="text-[11px] text-slate-500 block mt-0.5">0 dias fechados</span>
+        </div>
+
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3">
+          <span class="text-[10px] uppercase tracking-wider text-sky-400 font-bold block">Média / Dia</span>
+          <span id="archive-stat-avg" class="text-lg sm:text-xl font-extrabold text-sky-300 mt-1 block">0 un.</span>
+          <span id="archive-stat-avg-profit" class="text-[11px] text-slate-400 block mt-0.5">R$ •••/dia</span>
+        </div>
+
+        <div onclick="toggleProfitVisibility()" class="cursor-pointer bg-gradient-to-br from-slate-900 to-emerald-950/40 border border-emerald-500/30 rounded-2xl p-3">
+          <span class="text-[10px] uppercase tracking-wider text-emerald-400 font-bold block">Lucro Período</span>
+          <span id="archive-stat-profit" class="text-lg sm:text-xl font-extrabold text-emerald-400 mt-1 block">R$ •••••</span>
+          <span class="text-[10px] text-emerald-500/80 block mt-0.5">Toque p/ ver/ocultar</span>
+        </div>
+      </div>
+
+      <!-- Lista de Dias Encerrados -->
+      <div id="archive-days-list" class="space-y-3">
+        <!-- Renderizado via JS -->
+      </div>
+    </section>
+
+    <!-- ABA 5: TABELA DE LUCROS & PRODUTOS -->
+    <section id="tab-tabela" class="hidden space-y-4 animate-fade-in">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-bold text-white">Tabela de Lucros & Bebidas</h2>
+          <p class="text-xs text-slate-400">Edite valores ou adicione novas bebidas</p>
+        </div>
+        <button onclick="openAddDrinkModal()" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-md transition-all active:scale-95">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          Nova Bebida
+        </button>
+      </div>
+
+      <div id="drinks-table-list" class="space-y-2.5">
+        <!-- Renderizado via JS -->
+      </div>
+
+      <div class="pt-4 border-t border-slate-800/80 flex justify-center">
+        <button onclick="restoreDefaultDrinks()" class="text-xs text-slate-400 hover:text-slate-200 underline flex items-center gap-1.5">
+          <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+          Restaurar tabela original da foto
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- NAVEGAÇÃO INFERIOR FIXA -->
+  <nav class="fixed bottom-0 inset-x-0 z-30 bg-slate-950/95 backdrop-blur-lg border-t border-slate-800 px-1.5 py-2">
+    <div class="max-w-3xl mx-auto grid grid-cols-5 gap-1">
+      <button onclick="switchTab('vender')" id="nav-vender" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-emerald-400 bg-emerald-500/10 font-semibold transition-all">
+        <i data-lucide="plus-circle" class="w-5 h-5 mb-0.5"></i>
+        <span class="text-[10px] sm:text-[11px]">Lançar</span>
+      </button>
+
+      <button onclick="switchTab('resumo')" id="nav-resumo" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 hover:text-slate-200 font-medium transition-all">
+        <i data-lucide="wallet" class="w-5 h-5 mb-0.5"></i>
+        <span class="text-[10px] sm:text-[11px]">Hoje</span>
+      </button>
+
+      <button onclick="switchTab('historico')" id="nav-historico" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 hover:text-slate-200 font-medium transition-all">
+        <i data-lucide="history" class="w-5 h-5 mb-0.5"></i>
+        <span class="text-[10px] sm:text-[11px]">Lançados</span>
+      </button>
+
+      <button onclick="switchTab('arquivo')" id="nav-arquivo" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 hover:text-slate-200 font-medium transition-all">
+        <i data-lucide="archive" class="w-5 h-5 mb-0.5"></i>
+        <span class="text-[10px] sm:text-[11px]">Arquivo</span>
+      </button>
+
+      <button onclick="switchTab('tabela')" id="nav-tabela" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 hover:text-slate-200 font-medium transition-all">
+        <i data-lucide="sliders-horizontal" class="w-5 h-5 mb-0.5"></i>
+        <span class="text-[10px] sm:text-[11px]">Tabela</span>
+      </button>
+    </div>
+  </nav>
+  <!-- MODAL ENCERRAR CAIXA E SALVAR NO ARQUIVO HISTÓRICO -->
+  <div id="close-day-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 backdrop-blur-sm p-4">
+    <div class="bg-slate-900 border border-emerald-500/40 w-full max-w-md rounded-3xl p-5 shadow-2xl animate-fade-in">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center">
+            <i data-lucide="archive" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-extrabold text-white">Encerrar Caixa & Salvar Dia</h3>
+            <p class="text-xs text-slate-400">Loja: <strong id="close-day-store-label" class="text-emerald-400"></strong></p>
+          </div>
+        </div>
+        <button onclick="closeCloseDayModal()" class="p-2 rounded-full bg-slate-800 text-slate-400 hover:text-white">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Resumo do que será arquivado -->
+      <div class="mt-4 bg-slate-950/80 border border-slate-800 rounded-2xl p-3.5 space-y-2">
+        <div class="flex items-center justify-between text-xs">
+          <span class="text-slate-400">Total de Copões:</span>
+          <span id="close-day-summary-cups" class="font-extrabold text-white">0 copões</span>
+        </div>
+        <div class="flex items-center justify-between text-xs">
+          <span class="text-slate-400">Lucro Total do Dia:</span>
+          <span id="close-day-summary-profit" class="font-extrabold text-emerald-400">R$ 0,00</span>
+        </div>
+      </div>
+
+      <!-- Data de referência (padrão: hoje, editável caso feche de madrugada) -->
+      <div class="mt-3.5">
+        <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Data de Referência deste Caixa</label>
+        <input type="date" id="input-close-day-date" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white font-bold text-sm focus:outline-none focus:border-emerald-500" />
+        <p class="text-[11px] text-slate-500 mt-1">Se fechou após meia-noite, você pode escolher a data de ontem.</p>
+      </div>
+
+      <p class="text-xs text-slate-300 mt-3.5 leading-relaxed bg-emerald-500/10 border border-emerald-500/20 rounded-xl p-2.5">
+        Ao confirmar, todo o resumo de hoje será guardado na aba <strong>Arquivo</strong> e o caixa atual será zerado nos dois celulares para o próximo turno.
+      </p>
+
+      <div class="mt-4 flex flex-col gap-2">
+        <button onclick="copyDailyReport()" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs flex items-center justify-center gap-1.5">
+          <i data-lucide="copy" class="w-3.5 h-3.5 text-emerald-400"></i>
+          Copiar Resumo p/ WhatsApp Antes
+        </button>
+
+        <div class="grid grid-cols-2 gap-2 mt-1">
+          <button onclick="closeCloseDayModal()" class="py-3 rounded-xl bg-slate-800 text-slate-300 font-bold text-sm">Voltar</button>
+          <button onclick="confirmCloseAndArchiveDay()" class="py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-slate-950 font-black text-sm shadow-lg shadow-emerald-500/20">
+            Salvar & Zerar Caixa
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL DETALHES DE UM DIA ARQUIVADO -->
+  <div id="archive-detail-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/85 backdrop-blur-sm p-0 sm:p-4">
+    <div class="bg-slate-900 border-t sm:border border-slate-700 w-full max-w-lg max-h-[88vh] flex flex-col rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl animate-slide-up">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+        <div>
+          <span class="text-[10px] uppercase tracking-wider text-emerald-400 font-bold">Caixa Encerrado</span>
+          <h3 id="detail-modal-date" class="text-lg font-extrabold text-white">Sexta, 11/12/2026</h3>
+        </div>
+        <button onclick="closeArchiveDetailModal()" class="p-2 rounded-full bg-slate-800 text-slate-400 hover:text-white">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div id="archive-detail-body" class="flex-1 overflow-y-auto py-4 space-y-4">
+        <!-- Preenchido via JS -->
+      </div>
+
+      <div class="pt-3 border-t border-slate-800 flex items-center justify-between gap-2">
+        <button id="btn-delete-archived-day" class="px-3.5 py-2.5 rounded-xl bg-rose-950/60 hover:bg-rose-900/70 text-rose-300 border border-rose-800/50 text-xs font-bold flex items-center gap-1.5">
+          <i data-lucide="trash-2" class="w-4 h-4"></i>
+          Excluir Registro
+        </button>
+        <button onclick="copyArchivedDayReport()" class="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center justify-center gap-1.5">
+          <i data-lucide="share-2" class="w-4 h-4"></i>
+          Copiar p/ WhatsApp
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL ADICIONAR / EDITAR BEBIDA -->
+  <div id="drink-form-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div class="bg-slate-900 border border-slate-700 w-full max-w-md rounded-3xl p-5 shadow-2xl animate-fade-in">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+        <h3 id="drink-form-title" class="text-lg font-extrabold text-white">Editar Lucros da Bebida</h3>
+        <button onclick="closeDrinkFormModal()" class="p-2 rounded-full bg-slate-800 text-slate-400 hover:text-white">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <form id="drink-form" onsubmit="saveDrinkForm(event)" class="mt-4 space-y-4">
+        <input type="hidden" id="edit-drink-id" />
+        
+        <div>
+          <label class="block text-xs font-bold uppercase text-slate-400 mb-1">Nome da Bebida</label>
+          <input type="text" id="input-drink-name" required placeholder="Ex: Jack Daniel's" class="w-full px-3.5 py-3 rounded-xl bg-slate-950 border border-slate-700 text-white font-semibold focus:outline-none focus:border-emerald-500" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold uppercase text-sky-400 mb-1">Lucro 500ml (R$)</label>
+            <input type="number" step="0.01" min="0" id="input-profit-500" required placeholder="0.00" class="w-full px-3.5 py-3 rounded-xl bg-slate-950 border border-slate-700 text-white font-bold focus:outline-none focus:border-sky-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold uppercase text-purple-400 mb-1">Lucro 770ml (R$)</label>
+            <input type="number" step="0.01" min="0" id="input-profit-770" required placeholder="0.00" class="w-full px-3.5 py-3 rounded-xl bg-slate-950 border border-slate-700 text-white font-bold focus:outline-none focus:border-purple-500" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold uppercase text-slate-400 mb-1.5">Cor do Cartão</label>
+          <div id="color-picker-row" class="flex flex-wrap gap-2">
+            <!-- Opções de cores geradas no JS -->
+          </div>
+        </div>
+
+        <div class="pt-2 flex gap-2">
+          <button type="button" onclick="closeDrinkFormModal()" class="flex-1 py-3 rounded-xl bg-slate-800 text-slate-300 font-bold text-sm">Cancelar</button>
+          <button type="submit" class="flex-1 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm">Salvar Bebida</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL CONFIRMAÇÃO PARA ZERAR O DIA -->
+  <div id="reset-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div class="bg-slate-900 border border-rose-500/40 w-full max-w-sm rounded-3xl p-5 shadow-2xl animate-fade-in text-center">
+      <div class="w-12 h-12 rounded-2xl bg-rose-500/15 text-rose-400 flex items-center justify-center mx-auto mb-3">
+        <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+      </div>
+      <h3 class="text-lg font-extrabold text-white">Zerar vendas de hoje?</h3>
+      <p class="text-xs text-slate-400 mt-1.5 leading-relaxed">
+        Isso vai apagar o histórico sincronizado da loja <strong id="reset-store-label" class="text-slate-200"></strong> para iniciar um novo turno nos dois celulares.
+      </p>
+
+      <div class="mt-5 flex flex-col gap-2">
+        <button onclick="copyDailyReport()" class="w-full py-3 rounded-xl bg-emerald-600/20 border border-emerald-500/40 text-emerald-300 font-bold text-xs flex items-center justify-center gap-1.5">
+          <i data-lucide="copy" class="w-4 h-4"></i>
+          Copiar Resumo Antes de Zerar
+        </button>
+        <div class="grid grid-cols-2 gap-2 mt-1">
+          <button onclick="closeResetModal()" class="py-3 rounded-xl bg-slate-800 text-slate-300 font-bold text-sm">Voltar</button>
+          <button onclick="confirmResetDay()" class="py-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-sm">Sim, Zerar Tudo</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL DE CONEXÃO COMPARTILHADA (VOCÊ E SEU PAI NA MESMA CONTA) -->
+  <div id="store-login-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 backdrop-blur-md p-4">
+    <div class="bg-slate-900 border border-emerald-500/40 w-full max-w-md rounded-3xl p-6 shadow-2xl animate-fade-in">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white shadow-lg">
+            <i data-lucide="users" class="w-6 h-6"></i>
+          </div>
+          <div>
+            <h3 class="text-lg font-extrabold text-white leading-tight">Conectar Conta da Loja</h3>
+            <p class="text-xs text-slate-400">Sincronize vendas em tempo real</p>
+          </div>
+        </div>
+        <button id="btn-close-store-modal" onclick="closeStoreLoginModal()" class="p-2 rounded-full bg-slate-800 text-slate-400 hover:text-white">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="mt-4 bg-emerald-500/10 border border-emerald-500/25 rounded-2xl p-3 text-xs text-emerald-200 leading-relaxed">
+        <strong>Como funciona:</strong> Digite o mesmo <strong>Código da Loja</strong> no seu celular e no celular do seu pai. Tudo que um lançar aparece na hora para o outro!
+      </div>
+
+      <form id="store-login-form" onsubmit="saveStoreSession(event)" class="mt-4 space-y-4">
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">Código da Loja (Igual nos 2 celulares)</label>
+          <input 
+            type="text" 
+            id="input-store-code" 
+            required 
+            maxlength="24"
+            placeholder="Ex: ADEGA-COPOES" 
+            class="w-full px-4 py-3.5 rounded-xl bg-slate-950 border border-slate-700 text-white font-extrabold uppercase tracking-wider focus:outline-none focus:border-emerald-500"
+          />
+          <p class="text-[11px] text-slate-500 mt-1">Sem espaços especiais. Ex: <span class="text-slate-300 font-semibold">ADEGA-SILVA</span> ou <span class="text-slate-300 font-semibold">COPAO-01</span></p>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">Seu Nome / Quem está lançando</label>
+          <input 
+            type="text" 
+            id="input-operator-name" 
+            required 
+            maxlength="20"
+            placeholder="Ex: Eu, Pai, João..." 
+            class="w-full px-4 py-3.5 rounded-xl bg-slate-950 border border-slate-700 text-white font-bold focus:outline-none focus:border-emerald-500"
+          />
+          <div class="flex gap-2 mt-2">
+            <button type="button" onclick="quickFillOperator('Eu')" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-300">Eu</button>
+            <button type="button" onclick="quickFillOperator('Pai')" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-300">Pai</button>
+            <button type="button" onclick="quickFillOperator('Balcão')" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-300">Balcão</button>
+          </div>
+        </div>
+
+        <button type="submit" class="w-full py-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-400 hover:to-green-500 text-slate-950 font-black text-sm uppercase tracking-wide shadow-lg shadow-emerald-500/25 flex items-center justify-center gap-2 active:scale-95 transition-all">
+          <i data-lucide="cloud-check" class="w-5 h-5 stroke-[2.5]"></i>
+          Entrar & Sincronizar
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, deleteDoc, onSnapshot, collection, writeBatch } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // =========================================================================
+    // 0. CONFIGURAÇÃO DINÂMICA DO PWA (ÍCONE E MANIFEST PARA INSTALAR NO CELULAR)
+    // =========================================================================
+    function setupDynamicPWA() {
+      try {
+        const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+          <defs>
+            <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#10b981"/>
+              <stop offset="100%" stop-color="#0d9488"/>
+            </linearGradient>
+          </defs>
+          <rect width="512" height="512" rx="112" fill="#090d16"/>
+          <rect x="36" y="36" width="440" height="440" rx="92" fill="url(#g)"/>
+          <path d="M168 156h176l-22 224a24 24 0 0 1-24 22h-84a24 24 0 0 1-24-22l-22-224z" fill="#ffffff" fill-opacity="0.95"/>
+          <path d="M148 156h216" stroke="#ffffff" stroke-width="24" stroke-linecap="round"/>
+          <path d="M292 96l-24 60" stroke="#ffffff" stroke-width="20" stroke-linecap="round"/>
+        </svg>`;
+        const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgIcon);
+        document.getElementById('dynamic-apple-icon').setAttribute('href', iconUrl);
+
+        const manifest = {
+          name: "Gestor de Copões - Caixa & Lucro",
+          short_name: "Copões Caixa",
+          description: "Controle rápido de vendas e lucro de copões em tempo real",
+          start_url: window.location.href,
+          display: "standalone",
+          background_color: "#090d16",
+          theme_color: "#090d16",
+          orientation: "portrait",
+          icons: [
+            { src: iconUrl, sizes: "192x192", type: "image/svg+xml", purpose: "any maskable" },
+            { src: iconUrl, sizes: "512x512", type: "image/svg+xml", purpose: "any maskable" }
+          ]
+        };
+        const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+        const manifestURL = URL.createObjectURL(manifestBlob);
+        document.getElementById('dynamic-manifest').setAttribute('href', manifestURL);
+      } catch (err) {
+        console.warn('PWA manifest dinâmico opcional:', err);
+      }
+    }
+
+    // =========================================================================
+    // 1. DADOS INICIAIS EXTRAÍDOS EXATAMENTE DA TABELA ENVIADA PELO USUÁRIO
+    // =========================================================================
+    const DEFAULT_DRINKS = [
+      { id: 'gin',           name: 'Gin',           p500: 2.80, p770: 3.70, color: 'from-cyan-500 to-teal-600',     badge: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30',     icon: 'martini',  order: 1 },
+      { id: 'smirnoff',      name: 'Smirnoff',      p500: 3.15, p770: 4.40, color: 'from-red-500 to-rose-600',      badge: 'bg-red-500/20 text-red-300 border-red-500/30',        icon: 'flame',    order: 2 },
+      { id: 'sky',           name: 'Sky',           p500: 4.40, p770: 2.90, color: 'from-blue-500 to-indigo-600',   badge: 'bg-blue-500/20 text-blue-300 border-blue-500/30',     icon: 'sparkles', order: 3 },
+      { id: 'absolut',       name: 'Absolut',       p500: 3.90, p770: 5.90, color: 'from-sky-400 to-blue-600',      badge: 'bg-sky-500/20 text-sky-300 border-sky-500/30',        icon: 'award',    order: 4 },
+      { id: 'black-white',   name: 'Black White',   p500: 3.40, p770: 2.90, color: 'from-zinc-500 to-slate-700',    badge: 'bg-zinc-500/20 text-zinc-200 border-zinc-500/30',     icon: 'contrast', order: 5 },
+      { id: 'red-label',     name: 'Red Label',     p500: 5.15, p770: 3.40, color: 'from-amber-600 to-red-700',     badge: 'bg-amber-500/20 text-amber-300 border-amber-500/30',  icon: 'crown',    order: 6 },
+      { id: 'cavalo-branco', name: 'Cavalo Branco', p500: 5.90, p770: 4.90, color: 'from-yellow-500 to-amber-600',  badge: 'bg-yellow-500/20 text-yellow-200 border-yellow-500/30', icon: 'shield',   order: 7 },
+      { id: 'campari',       name: 'Campari',       p500: 3.70, p770: 3.50, color: 'from-rose-600 to-pink-700',     badge: 'bg-rose-500/20 text-rose-300 border-rose-500/30',     icon: 'wine',     order: 8 }
+    ];
+
+    const COLOR_PRESETS = [
+      { label: 'Esmeralda', color: 'from-emerald-500 to-teal-600', badge: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30' },
+      { label: 'Azul',      color: 'from-blue-500 to-indigo-600',  badge: 'bg-blue-500/20 text-blue-300 border-blue-500/30' },
+      { label: 'Vermelho',  color: 'from-red-500 to-rose-600',     badge: 'bg-red-500/20 text-red-300 border-red-500/30' },
+      { label: 'Âmbar',     color: 'from-amber-500 to-orange-600', badge: 'bg-amber-500/20 text-amber-300 border-amber-500/30' },
+      { label: 'Roxo',      color: 'from-purple-500 to-violet-600',badge: 'bg-purple-500/20 text-purple-300 border-purple-500/30' },
+      { label: 'Grafite',   color: 'from-zinc-500 to-slate-700',   badge: 'bg-zinc-500/20 text-zinc-200 border-zinc-500/30' }
+    ];
+
+    // Configurações da Sessão (armazenadas em memória + sessionStorage)
+    let sessionConfig = {
+      storeCode: '',
+      operatorName: ''
+    };
+
+    try {
+      const savedStore = sessionStorage.getItem('copoes_store_code');
+      const savedOp = sessionStorage.getItem('copoes_operator_name');
+      if (savedStore) sessionConfig.storeCode = savedStore;
+      if (savedOp) sessionConfig.operatorName = savedOp;
+    } catch (e) {}
+
+    // Estado Global
+    let drinks = JSON.parse(JSON.stringify(DEFAULT_DRINKS));
+    let sales = [];
+    let archivedDays = [];
+    let archiveFilter = 'month'; // 'yesterday' | '7days' | 'month' | 'all'
+    let archiveSelectedMonth = 'ALL'; // 'YYYY-MM' ou 'ALL'
+    let currentOpenedArchiveDay = null;
+    let showProfit = false; // Inicia oculto por segurança no balcão
+    let activeTab = 'vender';
+
+    // Firebase State
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let unsubSales = null;
+    let unsubProducts = null;
+    let unsubArchives = null;
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+
+    // Estado do Modal de Venda
+    let currentSaleSelection = {
+      drink: null,
+      size: '500ml',
+      qty: 1
+    };
+
+    let selectedPresetIndex = 0;
+
+    // =========================================================================
+    // 2. INICIALIZAÇÃO DO FIREBASE & SINCRONIZAÇÃO EM TEMPO REAL
+    // =========================================================================
+    async function initFirebase() {
+      try {
+        if (typeof __firebase_config === 'undefined') {
+          setSyncStatus('offline', 'Modo Local');
+          return;
+        }
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+
+        // Autenticação obrigatória antes de consultar o Firestore
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+
+        currentUser = auth.currentUser;
+
+        onAuthStateChanged(auth, (user) => {
+          currentUser = user;
+          if (user && sessionConfig.storeCode) {
+            attachStoreListeners(sessionConfig.storeCode);
+          }
+        });
+
+        if (currentUser && sessionConfig.storeCode) {
+          attachStoreListeners(sessionConfig.storeCode);
+        }
+      } catch (err) {
+        console.error('Erro na inicialização do Firebase:', err);
+        setSyncStatus('offline', 'Erro de Conexão');
+      }
+    }
+
+    function normalizeStoreCode(raw) {
+      return raw.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '-').replace(/-+/g, '-');
+    }
+
+    function getStorePaths(storeCode) {
+      // Caminho público compartilhado entre você e seu pai usando o Código da Loja
+      const cleanCode = normalizeStoreCode(storeCode);
+      return {
+        salesCol: collection(db, 'artifacts', appId, 'public', 'data', `store_${cleanCode}_sales`),
+        productsCol: collection(db, 'artifacts', appId, 'public', 'data', `store_${cleanCode}_products`),
+        archivesCol: collection(db, 'artifacts', appId, 'public', 'data', `store_${cleanCode}_archives`)
+      };
+    }
+
+    function attachStoreListeners(storeCode) {
+      if (!db || !currentUser || !storeCode) return;
+
+      // Limpar listeners anteriores se trocou de loja
+      if (unsubSales) { unsubSales(); unsubSales = null; }
+      if (unsubProducts) { unsubProducts(); unsubProducts = null; }
+      if (unsubArchives) { unsubArchives(); unsubArchives = null; }
+
+      setSyncStatus('connecting', 'Sincronizando...');
+      const { salesCol, productsCol, archivesCol } = getStorePaths(storeCode);
+
+      // 1. Listener em Tempo Real dos Produtos / Tabela de Lucros
+      unsubProducts = onSnapshot(
+        productsCol,
+        async (snapshot) => {
+          if (snapshot.empty) {
+            // Primeira vez dessa loja: popula automaticamente com os 8 copões da tabela
+            drinks = JSON.parse(JSON.stringify(DEFAULT_DRINKS));
+            renderAll();
+            try {
+              const batch = writeBatch(db);
+              DEFAULT_DRINKS.forEach(item => {
+                const ref = doc(productsCol, item.id);
+                batch.set(ref, item);
+              });
+              await batch.commit();
+            } catch (e) {
+              console.warn('Erro ao semear produtos iniciais:', e);
+            }
+          } else {
+            const loaded = [];
+            snapshot.forEach(docSnap => {
+              loaded.push(docSnap.data());
+            });
+            loaded.sort((a, b) => (a.order || 99) - (b.order || 99));
+            drinks = loaded;
+            renderAll();
+          }
+        },
+        (error) => {
+          console.error('Erro listener produtos:', error);
+          setSyncStatus('offline', 'Sem sinal');
+        }
+      );
+
+      // 2. Listener em Tempo Real das Vendas do Dia Atual
+      unsubSales = onSnapshot(
+        salesCol,
+        (snapshot) => {
+          const loadedSales = [];
+          snapshot.forEach(docSnap => {
+            loadedSales.push(docSnap.data());
+          });
+          // Ordenar do mais recente para o mais antigo em memória
+          loadedSales.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+          sales = loadedSales;
+          setSyncStatus('online', 'Online • Sincronizado');
+          renderAll();
+        },
+        (error) => {
+          console.error('Erro listener vendas:', error);
+          setSyncStatus('offline', 'Reconectando...');
+        }
+      );
+
+      // 3. Listener em Tempo Real do Arquivo de Dias Encerrados
+      unsubArchives = onSnapshot(
+        archivesCol,
+        (snapshot) => {
+          const loadedArchives = [];
+          snapshot.forEach(docSnap => {
+            loadedArchives.push(docSnap.data());
+          });
+          // Ordenar pela data de referência mais recente
+          loadedArchives.sort((a, b) => {
+            if (b.dateISO !== a.dateISO) return (b.dateISO || '').localeCompare(a.dateISO || '');
+            return (b.closedAtMs || 0) - (a.closedAtMs || 0);
+          });
+          archivedDays = loadedArchives;
+          populateArchiveMonthSelector();
+          renderArchiveTab();
+          lucide.createIcons();
+        },
+        (error) => {
+          console.error('Erro listener arquivo:', error);
+        }
+      );
+    }
+
+    function setSyncStatus(state, label) {
+      const pill = document.getElementById('sync-status-pill');
+      const text = document.getElementById('sync-status-text');
+      if (!pill || !text) return;
+
+      text.textContent = label;
+      if (state === 'online') {
+        pill.className = 'cursor-pointer inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+        pill.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span><span>${label}</span>`;
+      } else if (state === 'connecting') {
+        pill.className = 'cursor-pointer inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30';
+        pill.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span><span>${label}</span>`;
+      } else {
+        pill.className = 'cursor-pointer inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30';
+        pill.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span><span>${label}</span>`;
+      }
+    }
+
+    // =========================================================================
+    // 3. TELA DE LOGIN COMPARTILHADO (CÓDIGO DA LOJA + OPERADOR)
+    // =========================================================================
+    function openStoreLoginModal(forceOpen = false) {
+      const modal = document.getElementById('store-login-modal');
+      const closeBtn = document.getElementById('btn-close-store-modal');
+      
+      document.getElementById('input-store-code').value = sessionConfig.storeCode || '';
+      document.getElementById('input-operator-name').value = sessionConfig.operatorName || '';
+
+      // Se ainda não configurou nenhuma loja, exige preencher antes de fechar
+      if (forceOpen && !sessionConfig.storeCode) {
+        closeBtn.classList.add('hidden');
+      } else {
+        closeBtn.classList.remove('hidden');
+      }
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeStoreLoginModal() {
+      if (!sessionConfig.storeCode) return;
+      const modal = document.getElementById('store-login-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function quickFillOperator(name) {
+      document.getElementById('input-operator-name').value = name;
+    }
+
+    function saveStoreSession(event) {
+      event.preventDefault();
+      const rawCode = document.getElementById('input-store-code').value;
+      const rawOp = document.getElementById('input-operator-name').value.trim();
+
+      const cleanCode = normalizeStoreCode(rawCode);
+      if (!cleanCode || !rawOp) return;
+
+      sessionConfig.storeCode = cleanCode;
+      sessionConfig.operatorName = rawOp;
+
+      try {
+        sessionStorage.setItem('copoes_store_code', cleanCode);
+        sessionStorage.setItem('copoes_operator_name', rawOp);
+      } catch (e) {}
+
+      updateStoreHeaderUI();
+      closeStoreLoginModal();
+
+      if (db && currentUser) {
+        attachStoreListeners(cleanCode);
+      }
+
+      showToast(`Conectado à loja ${cleanCode} como ${rawOp}!`, 'success');
+    }
+
+    function updateStoreHeaderUI() {
+      const badge = document.getElementById('header-store-badge');
+      const storeNameEl = document.getElementById('header-store-name');
+      const opEl = document.getElementById('header-operator-name');
+
+      if (sessionConfig.storeCode) {
+        badge.classList.remove('hidden');
+        badge.classList.add('inline-flex');
+        storeNameEl.textContent = sessionConfig.storeCode;
+      }
+      opEl.textContent = sessionConfig.operatorName || 'Conta';
+    }
+
+    // =========================================================================
+    // 4. INICIALIZAÇÃO GERAL E UTILITÁRIOS
+    // =========================================================================
+    async function initApp() {
+      setupDynamicPWA();
+      updateHeaderDate();
+      updateStoreHeaderUI();
+      renderAll();
+      lucide.createIcons();
+
+      await initFirebase();
+
+      // Abre o modal de conexão caso seja o primeiro acesso neste aparelho
+      if (!sessionConfig.storeCode) {
+        openStoreLoginModal(true);
+      }
+    }
+
+    function updateHeaderDate() {
+      const now = new Date();
+      const options = { weekday: 'short', day: '2-digit', month: 'short' };
+      const formatted = now.toLocaleDateString('pt-BR', options);
+      document.getElementById('header-date').textContent = formatted.charAt(0).toUpperCase() + formatted.slice(1);
+    }
+
+    function formatBRL(value) {
+      return Number(value || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    }
+
+    // =========================================================================
+    // 5. CONTROLE DE PRIVACIDADE (MOSTRAR / OCULTAR LUCRO)
+    // =========================================================================
+    function toggleProfitVisibility() {
+      showProfit = !showProfit;
+      renderAll();
+      
+      if (showProfit) {
+        showToast('Lucros visíveis na tela', 'info');
+      } else {
+        showToast('Modo balcão: lucros ocultos', 'neutral');
+      }
+    }
+
+    function updatePrivacyUI() {
+      const btn = document.getElementById('btn-toggle-profit');
+      const eyeIcon = document.getElementById('icon-profit-eye');
+      const btnText = document.getElementById('text-profit-btn');
+      const badgePrivacy = document.getElementById('badge-privacy-status');
+
+      if (showProfit) {
+        btn.className = 'flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs sm:text-sm font-bold transition-all active:scale-95 bg-emerald-500/15 border-emerald-500/50 text-emerald-300';
+        eyeIcon.setAttribute('data-lucide', 'eye');
+        btnText.textContent = 'Ocultar';
+        badgePrivacy.textContent = 'Lucros Visíveis';
+        badgePrivacy.className = 'text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-semibold';
+      } else {
+        btn.className = 'flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs sm:text-sm font-semibold transition-all active:scale-95 bg-slate-900 border-slate-700 text-slate-200 hover:bg-slate-800';
+        eyeIcon.setAttribute('data-lucide', 'eye-off');
+        btnText.textContent = 'Ver Lucro';
+        badgePrivacy.textContent = 'Modo Balcão (Lucro Oculto)';
+        badgePrivacy.className = 'text-[11px] px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700';
+      }
+    }
+
+    // =========================================================================
+    // 6. RENDERIZAÇÃO DAS TELAS
+    // =========================================================================
+    function renderAll() {
+      updatePrivacyUI();
+      renderStatsHeader();
+      renderDrinksGrid();
+      renderRecentMini();
+      renderResumoTab();
+      renderHistoryTab();
+      renderArchiveTab();
+      renderTableTab();
+      lucide.createIcons();
+    }
+
+    function renderStatsHeader() {
+      let totalCups = 0;
+      let count500 = 0;
+      let count770 = 0;
+      let totalProfit = 0;
+
+      sales.forEach(s => {
+        totalCups += s.qty;
+        if (s.size === '500ml') count500 += s.qty;
+        if (s.size === '770ml') count770 += s.qty;
+        totalProfit += s.totalProfit;
+      });
+
+      document.getElementById('stat-total-cups').textContent = totalCups;
+      document.getElementById('stat-500').textContent = count500;
+      document.getElementById('stat-770').textContent = count770;
+      document.getElementById('stat-total-profit').textContent = showProfit ? formatBRL(totalProfit) : 'R$ •••••';
+    }
+
+    function renderDrinksGrid() {
+      const grid = document.getElementById('drinks-grid');
+      grid.innerHTML = '';
+
+      const countsByDrink = {};
+      sales.forEach(s => {
+        countsByDrink[s.drinkId] = (countsByDrink[s.drinkId] || 0) + s.qty;
+      });
+
+      drinks.forEach(drink => {
+        const soldToday = countsByDrink[drink.id] || 0;
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.onclick = () => openSaleModal(drink.id);
+        card.className = 'group relative flex flex-col justify-between p-4 rounded-2xl bg-slate-900 border border-slate-800 hover:border-slate-600 active:scale-95 transition-all text-left shadow-md overflow-hidden min-h-[116px]';
+
+        const profitSnippet = showProfit 
+          ? `<div class="mt-2 pt-2 border-t border-slate-800/80 flex items-center justify-between text-[11px] font-semibold text-emerald-400">
+               <span>500: ${formatBRL(drink.p500)}</span>
+               <span>770: ${formatBRL(drink.p770)}</span>
+             </div>`
+          : `<div class="mt-2 flex items-center gap-1 text-[11px] text-slate-400 font-medium">
+               <span>500ml</span>
+               <span>•</span>
+               <span>770ml</span>
+             </div>`;
+
+        card.innerHTML = `
+          <div class="flex items-start justify-between w-full">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-br ${drink.color} flex items-center justify-center text-white shadow-md group-hover:scale-105 transition-transform">
+              <i data-lucide="${drink.icon || 'cup-soda'}" class="w-5 h-5"></i>
+            </div>
+            ${soldToday > 0 ? `<span class="px-2 py-0.5 rounded-full text-xs font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">${soldToday}x</span>` : ''}
+          </div>
+          <div class="mt-3 w-full">
+            <h3 class="font-extrabold text-base text-white leading-tight truncate">${drink.name}</h3>
+            ${profitSnippet}
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function renderRecentMini() {
+      const box = document.getElementById('recent-mini-box');
+      const content = document.getElementById('recent-mini-content');
+
+      if (sales.length === 0) {
+        box.classList.add('hidden');
+        return;
+      }
+
+      box.classList.remove('hidden');
+      const last = sales[0];
+      const sizeBadge = last.size === '500ml' 
+        ? 'bg-sky-500/15 text-sky-300 border-sky-500/30' 
+        : 'bg-purple-500/15 text-purple-300 border-purple-500/30';
+
+      const operatorBadge = last.operator 
+        ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">${last.operator}</span>` 
+        : '';
+
+      content.innerHTML = `
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="font-extrabold text-sm text-white">${last.qty}x ${last.drinkName}</span>
+          <span class="text-xs font-bold px-2 py-0.5 rounded-md border ${sizeBadge}">${last.size}</span>
+          ${operatorBadge}
+          <span class="text-xs text-slate-500">${last.time}</span>
+        </div>
+        <div class="flex items-center gap-2">
+          ${showProfit ? `<span class="text-xs font-bold text-emerald-400">+${formatBRL(last.totalProfit)}</span>` : ''}
+          <button onclick="deleteSale('${last.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10" title="Desfazer último">
+            <i data-lucide="undo-2" class="w-4 h-4"></i>
+          </button>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 7. FLUXO DE VENDA: SELECIONAR BEBIDA -> 500ML / 770ML -> CONFIRMAR
+    // =========================================================================
+    function openSaleModal(drinkId) {
+      const drink = drinks.find(d => d.id === drinkId);
+      if (!drink) return;
+
+      currentSaleSelection = {
+        drink: drink,
+        size: '500ml',
+        qty: 1
+      };
+
+      document.getElementById('modal-drink-name').textContent = drink.name;
+      const badge = document.getElementById('modal-drink-badge');
+      badge.className = `w-11 h-11 rounded-2xl bg-gradient-to-br ${drink.color} flex items-center justify-center text-white shadow-md`;
+      badge.innerHTML = `<i data-lucide="${drink.icon || 'cup-soda'}" class="w-6 h-6"></i>`;
+
+      document.getElementById('modal-qty-value').textContent = '1';
+      updateModalProfitLabels();
+      selectSize('500ml');
+
+      const modal = document.getElementById('sale-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeSaleModal() {
+      const modal = document.getElementById('sale-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function selectSize(size) {
+      currentSaleSelection.size = size;
+      const btn500 = document.getElementById('opt-size-500');
+      const btn770 = document.getElementById('opt-size-770');
+
+      if (size === '500ml') {
+        btn500.className = 'size-option-btn relative flex flex-col items-center justify-center p-4 rounded-2xl border-2 border-sky-500 bg-sky-500/15 text-white shadow-lg shadow-sky-500/10 transition-all';
+        btn770.className = 'size-option-btn relative flex flex-col items-center justify-center p-4 rounded-2xl border-2 border-slate-700 bg-slate-800/60 text-slate-400 hover:border-slate-600 transition-all';
+      } else {
+        btn770.className = 'size-option-btn relative flex flex-col items-center justify-center p-4 rounded-2xl border-2 border-purple-500 bg-purple-500/15 text-white shadow-lg shadow-purple-500/10 transition-all';
+        btn500.className = 'size-option-btn relative flex flex-col items-center justify-center p-4 rounded-2xl border-2 border-slate-700 bg-slate-800/60 text-slate-400 hover:border-slate-600 transition-all';
+      }
+
+      updateModalProfitLabels();
+    }
+
+    function changeModalQty(delta) {
+      const next = currentSaleSelection.qty + delta;
+      if (next >= 1 && next <= 50) {
+        currentSaleSelection.qty = next;
+        document.getElementById('modal-qty-value').textContent = next;
+        updateModalProfitLabels();
+      }
+    }
+
+    function updateModalProfitLabels() {
+      const { drink, size, qty } = currentSaleSelection;
+      if (!drink) return;
+
+      const p500El = document.getElementById('modal-profit-500');
+      const p770El = document.getElementById('modal-profit-770');
+      const totalEl = document.getElementById('modal-total-preview');
+
+      if (showProfit) {
+        p500El.textContent = `Lucro: ${formatBRL(drink.p500)}`;
+        p770El.textContent = `Lucro: ${formatBRL(drink.p770)}`;
+        p500El.classList.remove('hidden');
+        p770El.classList.remove('hidden');
+
+        const unit = size === '500ml' ? drink.p500 : drink.p770;
+        totalEl.textContent = `Lucro desta venda: ${formatBRL(unit * qty)}`;
+        totalEl.classList.remove('hidden');
+      } else {
+        p500El.classList.add('hidden');
+        p770El.classList.add('hidden');
+        totalEl.classList.add('hidden');
+      }
+    }
+
+    async function confirmSale() {
+      const { drink, size, qty } = currentSaleSelection;
+      if (!drink) return;
+
+      if (!sessionConfig.storeCode) {
+        closeSaleModal();
+        openStoreLoginModal(true);
+        return;
+      }
+
+      const unitProfit = size === '500ml' ? drink.p500 : drink.p770;
+      const totalProfit = Number((unitProfit * qty).toFixed(2));
+      const now = new Date();
+      const timeStr = now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+      const saleId = 'sale_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5);
+
+      const newSale = {
+        id: saleId,
+        drinkId: drink.id,
+        drinkName: drink.name,
+        size: size,
+        qty: qty,
+        unitProfit: unitProfit,
+        totalProfit: totalProfit,
+        operator: sessionConfig.operatorName || 'Operador',
+        time: timeStr,
+        createdAtMs: Date.now()
+      };
+
+      closeSaleModal();
+      showToast(`${qty}x ${drink.name} (${size}) confirmado!`, 'success');
+
+      // Salva no Firestore sincronizado
+      if (db && currentUser) {
+        try {
+          const { salesCol } = getStorePaths(sessionConfig.storeCode);
+          await setDoc(doc(salesCol, saleId), newSale);
+        } catch (err) {
+          console.error('Erro ao salvar venda na nuvem:', err);
+          showToast('Erro ao sincronizar venda. Verifique sua internet.', 'error');
+        }
+      } else {
+        sales.unshift(newSale);
+        renderAll();
+      }
+    }
+
+    // =========================================================================
+    // 8. ABA RESUMO & LUCRO DO DIA
+    // =========================================================================
+    function renderResumoTab() {
+      let totalCups = 0;
+      let count500 = 0;
+      let count770 = 0;
+      let totalProfit = 0;
+      const grouped = {};
+
+      sales.forEach(s => {
+        totalCups += s.qty;
+        if (s.size === '500ml') count500 += s.qty;
+        if (s.size === '770ml') count770 += s.qty;
+        totalProfit += s.totalProfit;
+
+        const key = `${s.drinkName}__${s.size}`;
+        if (!grouped[key]) {
+          grouped[key] = {
+            drinkName: s.drinkName,
+            size: s.size,
+            qty: 0,
+            profit: 0
+          };
+        }
+        grouped[key].qty += s.qty;
+        grouped[key].profit += s.totalProfit;
+      });
+
+      const bigProfitEl = document.getElementById('resumo-profit-big');
+      const eyeIcon = document.getElementById('resumo-eye-icon');
+      
+      bigProfitEl.textContent = showProfit ? formatBRL(totalProfit) : 'R$ ••••• (Toque no olho)';
+      eyeIcon.setAttribute('data-lucide', showProfit ? 'eye' : 'eye-off');
+
+      document.getElementById('resumo-qtd-total').textContent = totalCups;
+      document.getElementById('resumo-qtd-500').textContent = count500;
+      document.getElementById('resumo-qtd-770').textContent = count770;
+
+      const listEl = document.getElementById('breakdown-list');
+      const items = Object.values(grouped).sort((a, b) => b.qty - a.qty);
+
+      if (items.length === 0) {
+        listEl.innerHTML = `
+          <div class="text-center py-8 text-slate-500 text-xs">
+            Nenhum copão vendido hoje ainda.
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = items.map(item => {
+        const pct = totalCups > 0 ? Math.round((item.qty / totalCups) * 100) : 0;
+        const sizeStyle = item.size === '500ml' 
+          ? 'bg-sky-500/15 text-sky-300 border-sky-500/30' 
+          : 'bg-purple-500/15 text-purple-300 border-purple-500/30';
+
+        return `
+          <div class="bg-slate-950/70 border border-slate-800/90 rounded-xl p-3">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="w-7 h-7 rounded-lg bg-slate-800 text-white font-extrabold text-xs flex items-center justify-center">${item.qty}x</span>
+                <span class="font-bold text-sm text-white">${item.drinkName}</span>
+                <span class="text-[11px] font-bold px-2 py-0.5 rounded border ${sizeStyle}">${item.size}</span>
+              </div>
+              <div class="text-right">
+                <span class="text-sm font-extrabold text-emerald-400">
+                  ${showProfit ? formatBRL(item.profit) : 'R$ •••'}
+                </span>
+              </div>
+            </div>
+            <div class="w-full bg-slate-800 h-1.5 rounded-full mt-2.5 overflow-hidden">
+              <div class="bg-emerald-500 h-full rounded-full" style="width: ${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 9. ABA HISTÓRICO DO DIA & EXCLUSÃO EM TEMPO REAL
+    // =========================================================================
+    function renderHistoryTab() {
+      const listEl = document.getElementById('history-list');
+      const badgeEl = document.getElementById('history-count-badge');
+      
+      const totalCups = sales.reduce((acc, s) => acc + s.qty, 0);
+      badgeEl.textContent = `${totalCups} ${totalCups === 1 ? 'copão' : 'copões'}`;
+
+      if (sales.length === 0) {
+        listEl.innerHTML = `
+          <div class="bg-slate-900/50 border border-slate-800 rounded-2xl p-8 text-center">
+            <i data-lucide="cup-soda" class="w-10 h-10 text-slate-600 mx-auto mb-2"></i>
+            <p class="text-sm font-semibold text-slate-400">Nenhuma venda registrada hoje</p>
+            <p class="text-xs text-slate-500 mt-1">Os lançamentos seus e do seu pai aparecerão aqui na hora.</p>
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = sales.map(sale => {
+        const sizeBadge = sale.size === '500ml'
+          ? 'bg-sky-500/15 text-sky-300 border-sky-500/30'
+          : 'bg-purple-500/15 text-purple-300 border-purple-500/30';
+
+        const opTag = sale.operator 
+          ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/25">Por: ${sale.operator}</span>` 
+          : '';
+
+        return `
+          <div class="flex items-center justify-between bg-slate-900 border border-slate-800 rounded-2xl p-3.5">
+            <div class="flex items-center gap-3">
+              <div class="px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-center">
+                <span class="block text-xs font-bold text-slate-300">${sale.time}</span>
+              </div>
+              <div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="font-extrabold text-sm text-white">${sale.qty}x ${sale.drinkName}</span>
+                  <span class="text-[11px] font-bold px-2 py-0.5 rounded border ${sizeBadge}">${sale.size}</span>
+                  ${opTag}
+                </div>
+                <span class="text-xs text-slate-400 mt-0.5 block">
+                  ${showProfit ? `Lucro: <strong class="text-emerald-400">${formatBRL(sale.totalProfit)}</strong>` : 'Sincronizado na nuvem'}
+                </span>
+              </div>
+            </div>
+
+            <button onclick="deleteSale('${sale.id}')" class="p-2.5 rounded-xl bg-slate-800/80 hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 transition-colors" title="Excluir registro">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function deleteSale(saleId) {
+      if (db && currentUser && sessionConfig.storeCode) {
+        try {
+          const { salesCol } = getStorePaths(sessionConfig.storeCode);
+          await deleteDoc(doc(salesCol, saleId));
+          showToast('Lançamento removido para todos', 'neutral');
+        } catch (err) {
+          console.error('Erro ao excluir venda:', err);
+          showToast('Erro ao remover lançamento', 'error');
+        }
+      } else {
+        sales = sales.filter(s => s.id !== saleId);
+        renderAll();
+        showToast('Lançamento removido', 'neutral');
+      }
+    }
+
+    // =========================================================================
+    // 10. ABA TABELA DE LUCROS (SINCRONIZADA NA NUVEM)
+    // =========================================================================
+    function renderTableTab() {
+      const listEl = document.getElementById('drinks-table-list');
+      listEl.innerHTML = drinks.map(drink => `
+        <div class="flex items-center justify-between bg-slate-900 border border-slate-800 rounded-2xl p-3.5">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-br ${drink.color} flex items-center justify-center text-white shadow">
+              <i data-lucide="${drink.icon || 'cup-soda'}" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h4 class="font-extrabold text-sm text-white">${drink.name}</h4>
+              <div class="flex items-center gap-2 mt-1 text-xs">
+                <span class="px-2 py-0.5 rounded bg-sky-500/10 text-sky-300 border border-sky-500/20 font-semibold">
+                  500ml: ${showProfit ? formatBRL(drink.p500) : 'R$ •••'}
+                </span>
+                <span class="px-2 py-0.5 rounded bg-purple-500/10 text-purple-300 border border-purple-500/20 font-semibold">
+                  770ml: ${showProfit ? formatBRL(drink.p770) : 'R$ •••'}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-1.5">
+            <button onclick="openEditDrinkModal('${drink.id}')" class="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300" title="Editar valores">
+              <i data-lucide="pencil" class="w-4 h-4"></i>
+            </button>
+            ${drinks.length > 1 ? `
+              <button onclick="deleteDrink('${drink.id}')" class="p-2.5 rounded-xl bg-slate-800 hover:bg-rose-500/20 text-slate-400 hover:text-rose-400" title="Excluir bebida">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            ` : ''}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderColorPicker() {
+      const container = document.getElementById('color-picker-row');
+      container.innerHTML = COLOR_PRESETS.map((preset, idx) => `
+        <button type="button" onclick="selectColorPreset(${idx})" class="w-9 h-9 rounded-xl bg-gradient-to-br ${preset.color} flex items-center justify-center border-2 ${selectedPresetIndex === idx ? 'border-white scale-110' : 'border-transparent opacity-70'} transition-all">
+          ${selectedPresetIndex === idx ? '<i data-lucide="check" class="w-4 h-4 text-white"></i>' : ''}
+        </button>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    function selectColorPreset(idx) {
+      selectedPresetIndex = idx;
+      renderColorPicker();
+    }
+
+    function openAddDrinkModal() {
+      document.getElementById('drink-form-title').textContent = 'Adicionar Nova Bebida';
+      document.getElementById('edit-drink-id').value = '';
+      document.getElementById('input-drink-name').value = '';
+      document.getElementById('input-profit-500').value = '';
+      document.getElementById('input-profit-770').value = '';
+      selectedPresetIndex = 0;
+      renderColorPicker();
+
+      const modal = document.getElementById('drink-form-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function openEditDrinkModal(drinkId) {
+      const drink = drinks.find(d => d.id === drinkId);
+      if (!drink) return;
+
+      document.getElementById('drink-form-title').textContent = `Editar ${drink.name}`;
+      document.getElementById('edit-drink-id').value = drink.id;
+      document.getElementById('input-drink-name').value = drink.name;
+      document.getElementById('input-profit-500').value = drink.p500.toFixed(2);
+      document.getElementById('input-profit-770').value = drink.p770.toFixed(2);
+
+      const foundIdx = COLOR_PRESETS.findIndex(p => p.color === drink.color);
+      selectedPresetIndex = foundIdx >= 0 ? foundIdx : 0;
+      renderColorPicker();
+
+      const modal = document.getElementById('drink-form-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeDrinkFormModal() {
+      const modal = document.getElementById('drink-form-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    async function saveDrinkForm(event) {
+      event.preventDefault();
+      const id = document.getElementById('edit-drink-id').value;
+      const name = document.getElementById('input-drink-name').value.trim();
+      const p500 = parseFloat(document.getElementById('input-profit-500').value);
+      const p770 = parseFloat(document.getElementById('input-profit-770').value);
+      const preset = COLOR_PRESETS[selectedPresetIndex];
+
+      if (!name || isNaN(p500) || isNaN(p770)) return;
+
+      const drinkId = id || ('drink_' + Date.now());
+      const existing = drinks.find(d => d.id === drinkId);
+      const drinkPayload = {
+        id: drinkId,
+        name,
+        p500,
+        p770,
+        color: preset.color,
+        badge: preset.badge,
+        icon: existing?.icon || 'cup-soda',
+        order: existing?.order || (drinks.length + 1)
+      };
+
+      closeDrinkFormModal();
+
+      if (db && currentUser && sessionConfig.storeCode) {
+        try {
+          const { productsCol } = getStorePaths(sessionConfig.storeCode);
+          await setDoc(doc(productsCol, drinkId), drinkPayload);
+          showToast(id ? 'Bebida atualizada na nuvem!' : 'Nova bebida adicionada!', 'success');
+        } catch (err) {
+          console.error('Erro ao salvar bebida:', err);
+          showToast('Erro ao salvar bebida', 'error');
+        }
+      } else {
+        if (id) {
+          const idx = drinks.findIndex(d => d.id === id);
+          if (idx !== -1) drinks[idx] = drinkPayload;
+        } else {
+          drinks.push(drinkPayload);
+        }
+        renderAll();
+      }
+    }
+
+    async function deleteDrink(drinkId) {
+      if (db && currentUser && sessionConfig.storeCode) {
+        try {
+          const { productsCol } = getStorePaths(sessionConfig.storeCode);
+          await deleteDoc(doc(productsCol, drinkId));
+          showToast('Bebida removida da tabela', 'neutral');
+        } catch (err) {
+          console.error('Erro ao excluir bebida:', err);
+        }
+      } else {
+        drinks = drinks.filter(d => d.id !== drinkId);
+        renderAll();
+      }
+    }
+
+    async function restoreDefaultDrinks() {
+      if (db && currentUser && sessionConfig.storeCode) {
+        try {
+          const { productsCol } = getStorePaths(sessionConfig.storeCode);
+          const batch = writeBatch(db);
+          drinks.forEach(d => batch.delete(doc(productsCol, d.id)));
+          DEFAULT_DRINKS.forEach(item => batch.set(doc(productsCol, item.id), item));
+          await batch.commit();
+          showToast('Tabela original restaurada para todos!', 'success');
+        } catch (err) {
+          console.error('Erro ao restaurar tabela:', err);
+        }
+      } else {
+        drinks = JSON.parse(JSON.stringify(DEFAULT_DRINKS));
+        renderAll();
+      }
+    }
+
+    // =========================================================================
+    // 11. EXPORTAÇÃO WHATSAPP & FECHAMENTO DE CAIXA SINCRONIZADO
+    // =========================================================================
+    function copyDailyReport() {
+      const now = new Date().toLocaleDateString('pt-BR');
+      let totalCups = 0;
+      let count500 = 0;
+      let count770 = 0;
+      let totalProfit = 0;
+      const grouped = {};
+      const byOperator = {};
+
+      sales.forEach(s => {
+        totalCups += s.qty;
+        if (s.size === '500ml') count500 += s.qty;
+        if (s.size === '770ml') count770 += s.qty;
+        totalProfit += s.totalProfit;
+
+        const key = `${s.drinkName} (${s.size})`;
+        if (!grouped[key]) grouped[key] = { qty: 0, profit: 0 };
+        grouped[key].qty += s.qty;
+        grouped[key].profit += s.totalProfit;
+
+        const op = s.operator || 'Geral';
+        byOperator[op] = (byOperator[op] || 0) + s.qty;
+      });
+
+      let text = `*RESUMO DE COPÕES (${sessionConfig.storeCode || 'LOJA'}) - ${now}*\n`;
+      text += `Total Vendido: *${totalCups} copões*\n`;
+      text += `• 500ml: ${count500} un.\n`;
+      text += `• 770ml: ${count770} un.\n\n`;
+      text += `*Detalhamento por Bebida:*\n`;
+
+      Object.entries(grouped).forEach(([label, data]) => {
+        text += `- ${data.qty}x ${label}: ${formatBRL(data.profit)}\n`;
+      });
+
+      if (Object.keys(byOperator).length > 1) {
+        text += `\n*Lançamentos por Pessoa:*\n`;
+        Object.entries(byOperator).forEach(([op, qtd]) => {
+          text += `• ${op}: ${qtd} copões\n`;
+        });
+      }
+
+      text += `\n*LUCRO TOTAL DO DIA: ${formatBRL(totalProfit)}*`;
+
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast('Resumo copiado! Cole no WhatsApp.', 'success');
+      } catch (err) {
+        showToast('Não foi possível copiar automaticamente.', 'error');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    function getLocalDateISO(dateObj = new Date()) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function formatDatePtBR(dateISO) {
+      if (!dateISO) return '';
+      const [y, m, d] = dateISO.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      const weekday = dt.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '');
+      const capWeekday = weekday.charAt(0).toUpperCase() + weekday.slice(1);
+      return `${capWeekday}, ${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}/${y}`;
+    }
+
+    function openCloseDayModal() {
+      if (sales.length === 0) {
+        showToast('Não há vendas lançadas hoje para encerrar.', 'info');
+        return;
+      }
+
+      let totalCups = 0;
+      let totalProfit = 0;
+      sales.forEach(s => {
+        totalCups += s.qty;
+        totalProfit += s.totalProfit;
+      });
+
+      document.getElementById('close-day-store-label').textContent = sessionConfig.storeCode || 'LOJA';
+      document.getElementById('close-day-summary-cups').textContent = `${totalCups} ${totalCups === 1 ? 'copão' : 'copões'}`;
+      document.getElementById('close-day-summary-profit').textContent = showProfit ? formatBRL(totalProfit) : 'R$ •••••';
+      document.getElementById('input-close-day-date').value = getLocalDateISO(new Date());
+
+      const modal = document.getElementById('close-day-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeCloseDayModal() {
+      const modal = document.getElementById('close-day-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    async function confirmCloseAndArchiveDay() {
+      if (sales.length === 0) {
+        closeCloseDayModal();
+        return;
+      }
+
+      const dateISO = document.getElementById('input-close-day-date').value || getLocalDateISO(new Date());
+      const now = new Date();
+      const closedTime = now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
+      let totalCups = 0;
+      let count500 = 0;
+      let count770 = 0;
+      let totalProfit = 0;
+      const breakdownMap = {};
+      const operatorsMap = {};
+
+      sales.forEach(s => {
+        totalCups += s.qty;
+        if (s.size === '500ml') count500 += s.qty;
+        if (s.size === '770ml') count770 += s.qty;
+        totalProfit += s.totalProfit;
+
+        const bKey = `${s.drinkName}__${s.size}`;
+        if (!breakdownMap[bKey]) {
+          breakdownMap[bKey] = { drinkName: s.drinkName, size: s.size, qty: 0, profit: 0 };
+        }
+        breakdownMap[bKey].qty += s.qty;
+        breakdownMap[bKey].profit += s.totalProfit;
+
+        const op = s.operator || 'Geral';
+        operatorsMap[op] = (operatorsMap[op] || 0) + s.qty;
+      });
+
+      const archiveId = `day_${dateISO}_${Date.now()}`;
+      const archiveRecord = {
+        id: archiveId,
+        dateISO: dateISO,
+        dateLabel: formatDatePtBR(dateISO),
+        closedAtTime: closedTime,
+        closedAtMs: Date.now(),
+        closedBy: sessionConfig.operatorName || 'Operador',
+        totalCups: totalCups,
+        count500: count500,
+        count770: count770,
+        totalProfit: Number(totalProfit.toFixed(2)),
+        breakdown: Object.values(breakdownMap).sort((a, b) => b.qty - a.qty),
+        operators: operatorsMap,
+        salesCount: sales.length
+      };
+
+      closeCloseDayModal();
+
+      if (db && currentUser && sessionConfig.storeCode) {
+        try {
+          const { salesCol, archivesCol } = getStorePaths(sessionConfig.storeCode);
+          const batch = writeBatch(db);
+
+          // 1. Grava o fechamento do dia no Arquivo Histórico
+          batch.set(doc(archivesCol, archiveId), archiveRecord);
+
+          // 2. Limpa os lançamentos do caixa atual para começar o novo dia zerado
+          sales.forEach(s => {
+            batch.delete(doc(salesCol, s.id));
+          });
+
+          await batch.commit();
+          switchTab('arquivo');
+          showToast('Caixa salvo no Arquivo e zerado para o próximo dia!', 'success');
+        } catch (err) {
+          console.error('Erro ao encerrar e arquivar dia:', err);
+          showToast('Erro ao salvar fechamento na nuvem.', 'error');
+        }
+      } else {
+        archivedDays.unshift(archiveRecord);
+        sales = [];
+        populateArchiveMonthSelector();
+        renderAll();
+        switchTab('arquivo');
+        showToast('Dia salvo no Arquivo e caixa zerado!', 'success');
+      }
+    }
+
+    // =========================================================================
+    // 11B. ABA ARQUIVO (ONTEM, 7 DIAS, ESTE MÊS E DETALHES)
+    // =========================================================================
+    function populateArchiveMonthSelector() {
+      const select = document.getElementById('archive-month-select');
+      if (!select) return;
+
+      const currentVal = select.value || 'ALL';
+      const monthsSet = new Set();
+      archivedDays.forEach(day => {
+        if (day.dateISO && day.dateISO.length >= 7) {
+          monthsSet.add(day.dateISO.substring(0, 7));
+        }
+      });
+
+      const monthNames = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+      const sortedMonths = Array.from(monthsSet).sort().reverse();
+
+      let optionsHtml = `<option value="ALL">Todos os Meses (${archivedDays.length})</option>`;
+      sortedMonths.forEach(ym => {
+        const [y, m] = ym.split('-');
+        const label = `${monthNames[parseInt(m, 10) - 1]}/${y}`;
+        optionsHtml += `<option value="${ym}">${label}</option>`;
+      });
+
+      select.innerHTML = optionsHtml;
+      if (Array.from(select.options).some(o => o.value === currentVal)) {
+        select.value = currentVal;
+      } else {
+        select.value = 'ALL';
+        archiveSelectedMonth = 'ALL';
+      }
+    }
+
+    function onArchiveMonthChange() {
+      const select = document.getElementById('archive-month-select');
+      archiveSelectedMonth = select.value;
+      if (archiveSelectedMonth !== 'ALL') {
+        archiveFilter = 'custom_month';
+        updateArchiveFilterButtons();
+      } else {
+        setArchivePeriod('all');
+        return;
+      }
+      renderArchiveTab();
+      lucide.createIcons();
+    }
+
+    function setArchivePeriod(period) {
+      archiveFilter = period;
+      archiveSelectedMonth = 'ALL';
+      const select = document.getElementById('archive-month-select');
+      if (select) select.value = 'ALL';
+
+      updateArchiveFilterButtons();
+      renderArchiveTab();
+      lucide.createIcons();
+    }
+
+    function updateArchiveFilterButtons() {
+      const ids = ['yesterday', '7days', 'month', 'all'];
+      ids.forEach(id => {
+        const btn = document.getElementById(`filter-${id}`);
+        if (!btn) return;
+        if (archiveFilter === id) {
+          btn.className = 'archive-filter-btn py-2 px-1 rounded-xl text-[11px] sm:text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 transition-all';
+        } else {
+          btn.className = 'archive-filter-btn py-2 px-1 rounded-xl text-[11px] sm:text-xs font-bold text-slate-400 hover:text-white transition-all';
+        }
+      });
+    }
+
+    function getFilteredArchivedDays() {
+      const now = new Date();
+      const todayISO = getLocalDateISO(now);
+
+      const yesterdayDt = new Date(now);
+      yesterdayDt.setDate(now.getDate() - 1);
+      const yesterdayISO = getLocalDateISO(yesterdayDt);
+
+      const sevenDaysDt = new Date(now);
+      sevenDaysDt.setDate(now.getDate() - 7);
+      const sevenDaysISO = getLocalDateISO(sevenDaysDt);
+
+      const currentMonthPrefix = todayISO.substring(0, 7);
+
+      return archivedDays.filter(day => {
+        if (!day.dateISO) return false;
+        if (archiveFilter === 'custom_month' && archiveSelectedMonth !== 'ALL') {
+          return day.dateISO.startsWith(archiveSelectedMonth);
+        }
+        if (archiveFilter === 'yesterday') {
+          return day.dateISO === yesterdayISO;
+        }
+        if (archiveFilter === '7days') {
+          return day.dateISO >= sevenDaysISO && day.dateISO <= todayISO;
+        }
+        if (archiveFilter === 'month') {
+          return day.dateISO.startsWith(currentMonthPrefix);
+        }
+        return true;
+      });
+    }
+
+    function renderArchiveTab() {
+      const listEl = document.getElementById('archive-days-list');
+      if (!listEl) return;
+
+      const filtered = getFilteredArchivedDays();
+
+      let totalCups = 0;
+      let totalProfit = 0;
+      filtered.forEach(d => {
+        totalCups += (d.totalCups || 0);
+        totalProfit += (d.totalProfit || 0);
+      });
+
+      const daysCount = filtered.length;
+      const avgCups = daysCount > 0 ? Math.round(totalCups / daysCount) : 0;
+      const avgProfit = daysCount > 0 ? (totalProfit / daysCount) : 0;
+
+      document.getElementById('archive-stat-cups').textContent = totalCups;
+      document.getElementById('archive-stat-days').textContent = `${daysCount} ${daysCount === 1 ? 'dia fechado' : 'dias fechados'}`;
+      document.getElementById('archive-stat-avg').textContent = `${avgCups} un.`;
+      document.getElementById('archive-stat-avg-profit').textContent = showProfit ? `${formatBRL(avgProfit)}/dia` : 'R$ •••/dia';
+      document.getElementById('archive-stat-profit').textContent = showProfit ? formatBRL(totalProfit) : 'R$ •••••';
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `
+          <div class="bg-slate-900/50 border border-slate-800 rounded-2xl p-8 text-center">
+            <i data-lucide="calendar-x" class="w-10 h-10 text-slate-600 mx-auto mb-2"></i>
+            <p class="text-sm font-semibold text-slate-400">Nenhum caixa encerrado neste período</p>
+            <p class="text-xs text-slate-500 mt-1">Quando você fechar o caixa na aba "Hoje", ele ficará salvo aqui para consulta.</p>
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(day => {
+        const topDrinks = (day.breakdown || []).slice(0, 3).map(b => `${b.qty}x ${b.drinkName}`).join(' • ');
+        return `
+          <div onclick="openArchiveDetailModal('${day.id}')" class="cursor-pointer bg-slate-900 hover:bg-slate-850 border border-slate-800 hover:border-emerald-500/40 rounded-2xl p-4 transition-all active:scale-99">
+            <div class="flex items-center justify-between">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="font-extrabold text-sm sm:text-base text-white">${day.dateLabel || day.dateISO}</span>
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+                    Fechado às ${day.closedAtTime || '--:--'}
+                  </span>
+                </div>
+                <p class="text-xs text-slate-400 mt-1">
+                  <strong class="text-slate-200">${day.totalCups} copões</strong> (${day.count500 || 0} de 500ml • ${day.count770 || 0} de 770ml)
+                </p>
+              </div>
+
+              <div class="text-right">
+                <span class="block text-[10px] uppercase font-bold text-emerald-400">Lucro</span>
+                <span class="text-base sm:text-lg font-extrabold text-emerald-400">
+                  ${showProfit ? formatBRL(day.totalProfit) : 'R$ •••'}
+                </span>
+              </div>
+            </div>
+
+            ${topDrinks ? `
+              <div class="mt-2.5 pt-2.5 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400">
+                <span class="truncate pr-2">${topDrinks}</span>
+                <span class="text-emerald-400 font-semibold shrink-0 flex items-center gap-0.5">
+                  Detalhes <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+                </span>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openArchiveDetailModal(archiveId) {
+      const day = archivedDays.find(d => d.id === archiveId);
+      if (!day) return;
+      currentOpenedArchiveDay = day;
+
+      document.getElementById('detail-modal-date').textContent = `${day.dateLabel || day.dateISO} (Fechado às ${day.closedAtTime || '--:--'})`;
+
+      const operatorsEntries = Object.entries(day.operators || {});
+      const operatorsHtml = operatorsEntries.length > 0
+        ? `<div class="bg-slate-950/70 border border-slate-800 rounded-2xl p-3">
+             <span class="text-[11px] font-bold uppercase text-slate-400 block mb-2">Vendas por Pessoa</span>
+             <div class="flex flex-wrap gap-2">
+               ${operatorsEntries.map(([op, qtd]) => `
+                 <span class="px-2.5 py-1 rounded-lg bg-slate-800 text-xs font-bold text-slate-200">
+                   ${op}: <strong class="text-emerald-400">${qtd} copões</strong>
+                 </span>
+               `).join('')}
+             </div>
+           </div>`
+        : '';
+
+      const breakdownHtml = (day.breakdown || []).map(item => {
+        const sizeStyle = item.size === '500ml'
+          ? 'bg-sky-500/15 text-sky-300 border-sky-500/30'
+          : 'bg-purple-500/15 text-purple-300 border-purple-500/30';
+        return `
+          <div class="flex items-center justify-between bg-slate-950/70 border border-slate-800/80 rounded-xl p-2.5">
+            <div class="flex items-center gap-2">
+              <span class="w-7 h-7 rounded-lg bg-slate-800 text-white font-extrabold text-xs flex items-center justify-center">${item.qty}x</span>
+              <span class="font-bold text-xs sm:text-sm text-white">${item.drinkName}</span>
+              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded border ${sizeStyle}">${item.size}</span>
+            </div>
+            <span class="text-xs sm:text-sm font-extrabold text-emerald-400">
+              ${showProfit ? formatBRL(item.profit) : 'R$ •••'}
+            </span>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('archive-detail-body').innerHTML = `
+        <div class="grid grid-cols-3 gap-2 text-center bg-slate-950/80 border border-slate-800 rounded-2xl p-3">
+          <div>
+            <span class="text-[10px] uppercase text-slate-400 block">Total</span>
+            <span class="text-base font-extrabold text-white">${day.totalCups} un.</span>
+          </div>
+          <div>
+            <span class="text-[10px] uppercase text-sky-400 block">500 / 770</span>
+            <span class="text-sm font-bold text-slate-200">${day.count500 || 0} / ${day.count770 || 0}</span>
+          </div>
+          <div>
+            <span class="text-[10px] uppercase text-emerald-400 block">Lucro</span>
+            <span class="text-base font-extrabold text-emerald-400">${showProfit ? formatBRL(day.totalProfit) : 'R$ •••'}</span>
+          </div>
+        </div>
+
+        ${operatorsHtml}
+
+        <div>
+          <span class="text-[11px] font-bold uppercase text-slate-400 block mb-2">Bebidas Vendidas Neste Dia</span>
+          <div class="space-y-2">
+            ${breakdownHtml || '<p class="text-xs text-slate-500">Sem detalhamento.</p>'}
+          </div>
+        </div>
+      `;
+
+      const delBtn = document.getElementById('btn-delete-archived-day');
+      delBtn.onclick = () => deleteArchivedDay(day.id);
+
+      const modal = document.getElementById('archive-detail-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeArchiveDetailModal() {
+      const modal = document.getElementById('archive-detail-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      currentOpenedArchiveDay = null;
+    }
+
+    async function deleteArchivedDay(archiveId) {
+      closeArchiveDetailModal();
+      if (db && currentUser && sessionConfig.storeCode) {
+        try {
+          const { archivesCol } = getStorePaths(sessionConfig.storeCode);
+          await deleteDoc(doc(archivesCol, archiveId));
+          showToast('Registro histórico removido', 'neutral');
+        } catch (err) {
+          console.error('Erro ao excluir arquivo:', err);
+          showToast('Erro ao remover registro', 'error');
+        }
+      } else {
+        archivedDays = archivedDays.filter(d => d.id !== archiveId);
+        populateArchiveMonthSelector();
+        renderArchiveTab();
+      }
+    }
+
+    function copyArchivedDayReport() {
+      const day = currentOpenedArchiveDay;
+      if (!day) return;
+
+      let text = `*FECHAMENTO DE COPÕES (${sessionConfig.storeCode || 'LOJA'}) - ${day.dateLabel || day.dateISO}*\n`;
+      text += `Total Vendido: *${day.totalCups} copões*\n`;
+      text += `• 500ml: ${day.count500 || 0} un.\n`;
+      text += `• 770ml: ${day.count770 || 0} un.\n\n`;
+      text += `*Detalhamento por Bebida:*\n`;
+
+      (day.breakdown || []).forEach(b => {
+        text += `- ${b.qty}x ${b.drinkName} (${b.size}): ${formatBRL(b.profit)}\n`;
+      });
+
+      text += `\n*LUCRO TOTAL DO DIA: ${formatBRL(day.totalProfit)}*`;
+
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast('Resumo do dia copiado p/ WhatsApp!', 'success');
+      } catch (err) {
+        showToast('Não foi possível copiar.', 'error');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    // =========================================================================
+    // 12. NAVEGAÇÃO ENTRE ABAS & TOASTS
+    // =========================================================================
+    function switchTab(tabName) {
+      activeTab = tabName;
+      const tabs = ['vender', 'resumo', 'historico', 'arquivo', 'tabela'];
+
+      tabs.forEach(t => {
+        const section = document.getElementById(`tab-${t}`);
+        const navBtn = document.getElementById(`nav-${t}`);
+
+        if (t === tabName) {
+          section.classList.remove('hidden');
+          navBtn.className = 'nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-emerald-400 bg-emerald-500/10 font-bold transition-all';
+        } else {
+          section.classList.add('hidden');
+          navBtn.className = 'nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 hover:text-slate-200 font-medium transition-all';
+        }
+      });
+
+      renderAll();
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+
+      const styles = {
+        success: 'bg-emerald-600 text-white border-emerald-400',
+        info: 'bg-slate-800 text-emerald-300 border-emerald-500/40',
+        neutral: 'bg-slate-800 text-slate-200 border-slate-700',
+        error: 'bg-rose-600 text-white border-rose-400'
+      };
+
+      toast.className = `px-4 py-3 rounded-2xl border shadow-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 animate-fade-in ${styles[type] || styles.neutral}`;
+      toast.innerHTML = `<span>${message}</span>`;
+
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.2s ease';
+        setTimeout(() => toast.remove(), 200);
+      }, 2200);
+    }
+
+    // Expor funções no escopo global para os botões HTML
+    window.openStoreLoginModal = openStoreLoginModal;
+    window.closeStoreLoginModal = closeStoreLoginModal;
+    window.quickFillOperator = quickFillOperator;
+    window.saveStoreSession = saveStoreSession;
+    window.toggleProfitVisibility = toggleProfitVisibility;
+    window.openSaleModal = openSaleModal;
+    window.closeSaleModal = closeSaleModal;
+    window.selectSize = selectSize;
+    window.changeModalQty = changeModalQty;
+    window.confirmSale = confirmSale;
+    window.deleteSale = deleteSale;
+    window.openAddDrinkModal = openAddDrinkModal;
+    window.openEditDrinkModal = openEditDrinkModal;
+    window.closeDrinkFormModal = closeDrinkFormModal;
+    window.saveDrinkForm = saveDrinkForm;
+    window.deleteDrink = deleteDrink;
+    window.restoreDefaultDrinks = restoreDefaultDrinks;
+    window.selectColorPreset = selectColorPreset;
+    window.copyDailyReport = copyDailyReport;
+    window.openCloseDayModal = openCloseDayModal;
+    window.closeCloseDayModal = closeCloseDayModal;
+    window.confirmCloseAndArchiveDay = confirmCloseAndArchiveDay;
+    window.setArchivePeriod = setArchivePeriod;
+    window.onArchiveMonthChange = onArchiveMonthChange;
+    window.openArchiveDetailModal = openArchiveDetailModal;
+    window.closeArchiveDetailModal = closeArchiveDetailModal;
+    window.copyArchivedDayReport = copyArchivedDayReport;
+    window.switchTab = switchTab;
+
+    // Inicializar ao carregar a página
+    window.onload = initApp;
+  </script>
+</body>
+</html>
